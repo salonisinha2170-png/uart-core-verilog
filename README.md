@@ -1,30 +1,100 @@
-# UART Core with 16x Oversampling Receiver
+# UART Transmitter and Receiver with Loopback Verification
 
-A fully synchronized Verilog implementation of a Universal Asynchronous Receiver-Transmitter (UART) hardware core. The design features an independent transmitter module, a robust receiver with a 16x oversampling capability to filter out line noise, and a top-level integration wrapper verified using a comprehensive SystemVerilog testbench.
+A Verilog-based implementation of a Universal Asynchronous Receiver-Transmitter (UART) featuring an FSM-based transmitter, a synchronized receiver, parameterized bit timing, and a top-level loopback architecture.
 
----
+The project demonstrates fundamental RTL design concepts, serial communication, finite state machines, clock-cycle-based timing, and functional verification.
 
-## 🛠️ System Architecture & Features
+## 🛠️ System Architecture
 
-### 1. Transmitter (`uart_tx`)
-* Converts parallel data bytes into a serial bitstream.
-* Implements standard UART frame format: **1 Start bit (low), 8 Data bits (LSB first), and 1 Stop bit (high)**.
-* Driven by a dynamic tracking scheme using an internal clock enable pulse rather than risky gated clocks.
+### 1. UART Transmitter (`uart_tx`)
 
-### 2. Receiver (`uart_rx`)
-* Uses a **16x oversampling strategy** to sample incoming serial lines.
-* Detects the transition of the start bit and takes samples directly at the stable **center-point (8th and 16th ticks)** of each data bit to achieve stable high-speed data capture.
+- Converts 8-bit parallel data into a serial bitstream.
+- Implements the standard UART 8N1 frame format:
+  - 1 Start bit (Logic 0)
+  - 8 Data bits (LSB first)
+  - 1 Stop bit (Logic 1)
+- Uses a four-state FSM:
+  - IDLE
+  - START
+  - DATA
+  - STOP
+- Uses an internal bit counter to control transmission timing.
+- Provides a `tx_busy` signal to indicate active transmission.
+
+### 2. UART Receiver (`uart_rx`)
+
+- Converts incoming serial data into an 8-bit parallel output.
+- Uses a two-flop synchronizer to reduce metastability propagation when sampling the asynchronous RX input.
+- Validates the start bit by sampling near its center.
+- Samples incoming data bits at one-bit intervals.
+- Uses a shift register to reconstruct the received byte.
+- Validates the stop bit before accepting the received data.
+- Generates an `rx_done` pulse after successful reception.
 
 ### 3. Top-Level Integration (`uart_top`)
-* Houses an internal `clk_divider_count` module that acts as a Baud Rate Tick Generator, reducing the system master clock safely down by 16 times specifically to drive the transmission sequence seamlessly alongside the receiver logic.
 
----
+- Integrates the UART transmitter and receiver.
+- Uses a direct loopback connection from TX output to RX input.
+- Supports configurable bit timing through the `CLKS_PER_BIT` parameter.
+- Enables end-to-end testing of serial transmission and reception.
 
-## 🔬 Simulation & Verification
+## 🔬 Simulation and Verification
 
-The verification environment was simulated using the **Aldec Riviera-PRO** simulation engine. 
-The testbench validates data consistency through a **direct hardware loopback array**, feeding data frames sequentially into the design:
-* **Test Case 1 (`8'hA5`)**: Verified zero-error transmission and parallel re-assembly.
-* **Test Case 2 (`8'h3C`)**: Verified successful execution and dynamic reset handling under full operational speeds.
+The design was tested using a Verilog testbench with a 100 MHz clock.
 
-The EPWave simulation output confirms perfect logic transition states matching the target protocol frame boundaries exactly.
+### Simulation Configuration
+
+| Parameter | Value |
+|---|---|
+| Clock frequency | 100 MHz |
+| Clock period | 10 ns |
+| CLKS_PER_BIT | 16 |
+| UART data width | 8 bits |
+| Frame format | 8N1 |
+
+### Test Cases
+
+The testbench sends multiple data patterns through the transmitter and checks whether the receiver reconstructs the original data correctly.
+
+| Test Case | Transmitted Data |
+|---|---|
+| 1 | `8'hA5` |
+| 2 | `8'hF0` |
+| 3 | `8'h96` |
+| 4 | `8'h3C` |
+
+### Verification Features
+
+- Automated data transmission using a reusable testbench task.
+- Comparison of transmitted and received data.
+- Timeout detection to identify unsuccessful reception.
+- PASS/FAIL messages for test results.
+- VCD waveform generation for signal-level inspection.
+
+## 💻 Tools and Technologies
+
+- Verilog HDL
+- RTL Design
+- Finite State Machines (FSM)
+- UART Serial Communication
+- Clock-cycle-based timing
+- Aldec Riviera-PRO / compatible Verilog simulator
+- EPWave waveform viewer
+
+## 🎯 Key Learning Outcomes
+
+- Understanding UART communication and the 8N1 protocol.
+- Designing FSM-based transmitter and receiver modules.
+- Implementing parameterized timing using counters.
+- Understanding asynchronous input synchronization.
+- Implementing serial-to-parallel and parallel-to-serial conversion.
+- Developing testbenches for functional verification.
+- Debugging RTL designs using simulation waveforms.
+
+## 🚀 Future Improvements
+
+- Configurable parity generation and checking.
+- Error detection and reporting.
+- More extensive verification with invalid start and stop bits.
+- Configurable data width.
+- FIFO-based buffering for continuous data transfer.
